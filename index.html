@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI English Tutor - Stories</title>
+
+    <style>
+        :root {
+            --primary-color: #6c5ce7;
+            --bg-color: #f0f3ff;
+            --card-front: #ffffff;
+            --card-back: #eef2ff;
+            --font-stack: "Segoe UI", "Roboto", sans-serif;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: var(--font-stack);
+            background-color: var(--bg-color);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .header-title {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 14px;
+            color: var(--primary-color);
+            font-weight: bold;
+        }
+
+        #game-screen {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            padding: 20px 0;
+            box-sizing: border-box;
+        }
+
+        .progress {
+            font-size: 18px;
+            color: var(--primary-color);
+            font-weight: bold;
+            background: #fff;
+            padding: 8px 25px;
+            border-radius: 20px;
+        }
+
+        .card-container {
+            width: 320px;
+            height: 440px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            text-align: center;
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 40px;
+            border: 12px solid white;
+            box-shadow: 0 15px 40px rgba(108,92,231,0.1);
+            padding: 25px;
+            box-sizing: border-box;
+        }
+
+        .card-front { background: var(--card-front); }
+        .card-back {
+            background: var(--card-back);
+            transform: rotateY(180deg);
+        }
+
+        .word-en {
+            font-size: 30px;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .word-zh {
+            font-size: 26px;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+
+        .example-box {
+            background: white;
+            padding: 15px;
+            border-radius: 20px;
+            border: 2px dashed #d1d8ff;
+        }
+
+        .btn-speak {
+            margin-top: 10px;
+            background: #ffeaa7;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            width: 90%;
+            max-width: 420px;
+        }
+
+        .btn-nav {
+            flex: 1;
+            padding: 15px;
+            font-size: 16px;
+            border-radius: 30px;
+            background: #a29bfe;
+            border: none;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="header-title">AI English Tutor</div>
+
+<div id="game-screen">
+    <div class="progress" id="progress-text"></div>
+
+    <div class="card-container" onclick="flipCard()">
+        <div class="card-inner" id="main-card">
+            <div class="card-face card-front">
+                <div class="word-en" id="display-word-en"></div>
+                <div style="color:#d1d8ff;">點擊翻卡 👆</div>
+            </div>
+            <div class="card-face card-back">
+                <div class="word-zh" id="display-word-zh"></div>
+                <div class="example-box">
+                    <div id="display-example"></div>
+                    <button class="btn-speak" onclick="speak(event,'sentence')">🎧 聽例句</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-nav" onclick="prevCard(event)">⬅️ 上一張</button>
+        <button class="btn-nav" onclick="speak(event,'word')">🔊 再聽單字</button>
+        <button class="btn-nav" onclick="nextCard(event)">下一張 ➡️</button>
+    </div>
+</div>
+
+<script>
+const wordData = [
+    { word: "boring", zh: "沉悶的", example: "The story is boring, so I do not want to finish it." },
+    { word: "exciting", zh: "刺激的 / 令人興奮的", example: "The book is exciting and keeps me reading." },
+    { word: "frightening", zh: "可怕的", example: "The story is frightening and makes my heart beat fast." },
+    { word: "interesting", zh: "有趣的", example: "This story is interesting and easy to understand." },
+    { word: "popular", zh: "受歡迎的", example: "This book is popular with many students." },
+
+    { word: "touching", zh: "感人的", example: "The ending of the story is touching." },
+    { word: "disappointing", zh: "令人失望的", example: "The story is disappointing because the ending is too short." },
+    { word: "dramatic", zh: "戲劇化的", example: "The story is dramatic and full of surprises." },
+    { word: "enjoyable", zh: "令人愉快的", example: "Reading this book is enjoyable." },
+    { word: "imaginative", zh: "富有想像力的", example: "The writer is imaginative and creates a magic world." },
+
+    { word: "a true story", zh: "真人真事", example: "This is a true story about a brave boy." },
+    { word: "an adventure story", zh: "冒險故事", example: "I like an adventure story with exciting events." },
+    { word: "a detective story", zh: "偵探故事", example: "A detective story teaches us how to solve problems." },
+    { word: "a fairy tale", zh: "童話故事", example: "The fairy tale has a happy ending." },
+    { word: "a ghost story", zh: "鬼故事", example: "The ghost story is frightening but interesting." },
+    { word: "a love story", zh: "愛情故事", example: "The love story is touching and popular." }
+];
+
+let currentIndex = 0;
+const synth = window.speechSynthesis;
+
+function speak(e, type) {
+    if (e) e.stopPropagation();
+    const text = type === "word"
+        ? wordData[currentIndex].word
+        : wordData[currentIndex].example;
+
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.9;
+    synth.speak(u);
+}
+
+function updateCard() {
+    const item = wordData[currentIndex];
+    document.getElementById("main-card").classList.remove("is-flipped");
+    document.getElementById("display-word-en").innerText = item.word;
+    document.getElementById("display-word-zh").innerText = item.zh;
+    document.getElementById("display-example").innerText = item.example;
+    document.getElementById("progress-text").innerText =
+        `Word ${currentIndex + 1} / ${wordData.length}`;
+}
+
+function flipCard() {
+    const card = document.getElementById("main-card");
+    if (!card.classList.contains("is-flipped")) {
+        card.classList.add("is-flipped");
+        speak(null, "word");
+    } else {
+        card.classList.remove("is-flipped");
+    }
+}
+
+function nextCard(e) {
+    e.stopPropagation();
+    if (currentIndex < wordData.length - 1) {
+        currentIndex++;
+        updateCard();
+    }
+}
+
+function prevCard(e) {
+    e.stopPropagation();
+    if (currentIndex > 0) {
+        currentIndex--;
+        updateCard();
+    }
+}
+
+updateCard();
+</script>
+
+</body>
+</html>
